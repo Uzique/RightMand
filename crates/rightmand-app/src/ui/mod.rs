@@ -1,6 +1,7 @@
 //! AppKit user interface: menu bar item, HUD, palette editor and the
 //! quick-assign recorder. All of it runs on the main thread.
 
+pub mod app_picker;
 pub mod editor;
 pub mod editor_model;
 pub mod general;

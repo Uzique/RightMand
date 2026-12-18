@@ -5,7 +5,7 @@
 //! dropped file becomes, which drops are legal — are unit-tested without a
 //! window.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use rightmand_core::key::Key;
 use rightmand_core::palette::{
@@ -381,6 +381,82 @@ pub fn row_detail(entry: &Entry) -> String {
     }
 }
 
+/// An application the picker can offer.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PickerApp {
+    /// The name shown in the list.
+    pub name: String,
+    /// The application bundle.
+    pub path: PathBuf,
+    /// Whether the application is open right now.
+    pub running: bool,
+}
+
+/// Parameters of [`picker_apps`].
+#[derive(Clone, Copy, Debug)]
+pub struct PickerAppsRequest<'a> {
+    /// Bundle paths of the applications that are open.
+    pub running: &'a [PathBuf],
+    /// Bundle paths of the applications installed in the standard folders.
+    pub installed: &'a [PathBuf],
+}
+
+/// The picker's list: the applications that are open, then every other
+/// installed one, each group in alphabetical order. An application that is
+/// both open and installed appears once, among the open ones.
+pub fn picker_apps(req: PickerAppsRequest<'_>) -> Vec<PickerApp> {
+    let mut apps: Vec<PickerApp> = Vec::new();
+    for (paths, running) in [(req.running, true), (req.installed, false)] {
+        let mut group: Vec<PickerApp> = paths
+            .iter()
+            .filter_map(|path| {
+                let name = path.file_stem()?.to_string_lossy().into_owned();
+                Some(PickerApp {
+                    name,
+                    path: path.clone(),
+                    running,
+                })
+            })
+            .collect();
+        group.sort_by_key(|app| app.name.to_lowercase());
+        for app in group {
+            if apps.iter().all(|known| known.name != app.name) {
+                apps.push(app);
+            }
+        }
+    }
+    apps
+}
+
+/// Parameters of [`filter_apps`].
+#[derive(Clone, Copy, Debug)]
+pub struct FilterAppsRequest<'a> {
+    /// The picker's full list.
+    pub apps: &'a [PickerApp],
+    /// What has been typed into the search field.
+    pub query: &'a str,
+}
+
+/// Indexes of the applications whose name contains the query, ignoring
+/// case. Names that start with it come first, so typing "ch" puts Chrome
+/// above "Activity Chart". An empty query matches everything.
+pub fn filter_apps(req: FilterAppsRequest<'_>) -> Vec<usize> {
+    let FilterAppsRequest { apps, query } = req;
+    let query = query.trim().to_lowercase();
+    let mut starting = Vec::new();
+    let mut containing = Vec::new();
+    for (index, app) in apps.iter().enumerate() {
+        let name = app.name.to_lowercase();
+        if name.starts_with(&query) {
+            starting.push(index);
+        } else if name.contains(&query) {
+            containing.push(index);
+        }
+    }
+    starting.extend(containing);
+    starting
+}
+
 #[cfg(test)]
 mod tests {
     use rightmand_core::palette::InsertRequest;
@@ -648,5 +724,59 @@ mod tests {
             sub.entries.push(url(Some('a'), "A"));
         }
         assert_eq!(row_detail(&group), "Subpalette · 1 shortcut");
+    }
+
+    #[test]
+    fn picker_lists_open_apps_first_and_each_app_once() {
+        let running = [
+            PathBuf::from("/Applications/Safari.app"),
+            PathBuf::from("/Applications/Arc.app"),
+        ];
+        let installed = [
+            PathBuf::from("/Applications/Zed.app"),
+            PathBuf::from("/System/Applications/Calculator.app"),
+            PathBuf::from("/System/Volumes/Preboot/Cryptexes/App/Safari.app"),
+        ];
+        let apps = picker_apps(PickerAppsRequest {
+            running: &running,
+            installed: &installed,
+        });
+        let names: Vec<(&str, bool)> = apps
+            .iter()
+            .map(|app| (app.name.as_str(), app.running))
+            .collect();
+        assert_eq!(
+            names,
+            [
+                ("Arc", true),
+                ("Safari", true),
+                ("Calculator", false),
+                ("Zed", false)
+            ]
+        );
+        assert_eq!(apps[1].path, Path::new("/Applications/Safari.app"));
+    }
+
+    #[test]
+    fn picker_search_ignores_case_and_prefers_names_that_start_with_it() {
+        let installed = [
+            PathBuf::from("/Applications/Google Chrome.app"),
+            PathBuf::from("/Applications/Chess.app"),
+            PathBuf::from("/Applications/Notes.app"),
+        ];
+        let apps = picker_apps(PickerAppsRequest {
+            running: &[],
+            installed: &installed,
+        });
+        let found = |query: &str| -> Vec<&str> {
+            filter_apps(FilterAppsRequest { apps: &apps, query })
+                .into_iter()
+                .map(|index| apps[index].name.as_str())
+                .collect()
+        };
+        assert_eq!(found(""), ["Chess", "Google Chrome", "Notes"]);
+        assert_eq!(found(" CH "), ["Chess", "Google Chrome"]);
+        assert_eq!(found("chro"), ["Google Chrome"]);
+        assert!(found("xyz").is_empty());
     }
 }

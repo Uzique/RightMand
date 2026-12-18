@@ -35,6 +35,7 @@ crates/
         ├── menubar.rs       status item and the hidden main menu
         ├── hud.rs           the floating cheat sheet
         ├── editor.rs        editor window: list, inspector, banner, welcome screen
+        ├── app_picker.rs    the searchable "choose an application" sheet
         ├── editor_model.rs  the editor's rules, as pure functions
         ├── general.rs       the Settings tab
         ├── recorder.rs      the quick-add panel

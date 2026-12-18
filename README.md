@@ -78,10 +78,12 @@ banner with a button that opens the right pane, the menu bar icon is a warning
 triangle, and RightMand starts working by itself a couple of seconds after you
 flip the switch.
 
-> **Rebuilding?** The default ad-hoc signature is tied to the exact binary, so
-> macOS treats each rebuild as a new app and asks for Accessibility again.
-> Set `CODESIGN_IDENTITY` when running `scripts/bundle.sh` to sign with a
-> stable identity and keep the grant.
+> **Rebuilding?** An ad-hoc signature is tied to the exact binary, so macOS
+> treats each rebuild as a new app and asks for Accessibility again. Run
+> `scripts/make-signing-cert.sh` once: it puts a self-signed "RightMand Local
+> Signing" certificate in your login keychain, `scripts/bundle.sh` signs with
+> it from then on, and the grant survives rebuilds. (Or set
+> `CODESIGN_IDENTITY` to a Developer ID.)
 
 ## Using it
 
@@ -107,9 +109,10 @@ editor.
 an inspector beside it. While the list is empty it shows a welcome screen
 instead.
 
-- **Add Shortcut**: an application (from a list of running and installed apps, with
-  icons), a file or folder, a shell script, an AppleScript, a website or link,
-  or a subpalette.
+- **Add Shortcut**: an application, a file or folder, a shell script, an
+  AppleScript, a website or link, or a subpalette. Applications come from a
+  picker with a search box: open apps are listed first, each with its icon;
+  type a few letters, use ↑ ↓, and press Return.
 - **Drag from Finder** onto the list: apps become app shortcuts, `.sh` and
   `.scpt` files become scripts, everything else (folders, documents,
   `.webloc` links) opens with its default app.

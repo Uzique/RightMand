@@ -35,7 +35,7 @@ use objc2_app_kit::{
 };
 use objc2_foundation::{
     NSArray, NSIndexSet, NSInteger, NSNotification, NSNumber, NSPoint, NSRange, NSRect, NSSize,
-    NSString, NSTimer, NSURL,
+    NSTimer, NSURL,
 };
 use rightmand_core::key::Key;
 use rightmand_core::palette::{
@@ -44,6 +44,7 @@ use rightmand_core::palette::{
     Target,
 };
 
+use super::app_picker::{AppPicker, Picked};
 use super::editor_model::{
     can_move, entry_for_path, problem, row_detail, slot_for_drop, slot_for_new_entry,
     with_suggested_key, BlankKind, CanMoveRequest, DropSlotRequest, KeyEdit, NewEntrySlotRequest,
@@ -280,17 +281,11 @@ define_class!(
 
     // SAFETY: the method signature matches the protocol's.
     unsafe impl NSMenuDelegate for EditorController {
-        /// Fills the "Application" submenu just before it opens, so the
-        /// running-apps section is always current, and points the list's
-        /// right-click menu at the row under the pointer.
+        /// Points the list's right-click menu at the row under the
+        /// pointer just before it opens.
         #[unsafe(method(menuNeedsUpdate:))]
-        fn menu_needs_update(&self, menu: &NSMenu) {
-            if menu.title().to_string() == ROW_MENU_TITLE {
-                editor().prepare_row_menu();
-            } else {
-                let target: &AnyObject = self;
-                fill_application_menu(ApplicationMenuRequest { menu, target });
-            }
+        fn menu_needs_update(&self, _menu: &NSMenu) {
+            editor().prepare_row_menu();
         }
     }
 
@@ -309,23 +304,9 @@ define_class!(
             }
         }
 
-        #[unsafe(method(addApplication:))]
-        fn add_application(&self, sender: Option<&AnyObject>) {
-            let path = sender
-                .and_then(|sender| sender.downcast_ref::<NSMenuItem>())
-                .and_then(NSMenuItem::representedObject)
-                .and_then(|object| object.downcast::<NSString>().ok())
-                .map(|path| PathBuf::from(path.to_string()));
-            if let Some(path) = path {
-                editor().add(entry_for_path(&path));
-            }
-        }
-
         #[unsafe(method(chooseApplication:))]
         fn choose_application(&self, _sender: Option<&AnyObject>) {
-            if let Some(path) = choose(Choice::Application) {
-                editor().add(entry_for_path(&path));
-            }
+            editor().choose_application();
         }
 
         #[unsafe(method(chooseFile:))]
@@ -441,13 +422,6 @@ define_class!(
         #[unsafe(method(revealConfig:))]
         fn reveal_config(&self, _sender: Option<&AnyObject>) {
             editor().with_general(GeneralPane::reveal_config);
-        }
-
-        #[unsafe(method(showApplicationMenu:))]
-        fn show_application_menu(&self, sender: Option<&AnyObject>) {
-            if let Some(anchor) = sender.and_then(|sender| sender.downcast_ref::<NSView>()) {
-                editor().show_application_menu(anchor);
-            }
         }
 
         #[unsafe(method(toggleSelectedEnabled:))]
@@ -657,78 +631,6 @@ fn choose(choice: Choice) -> Option<PathBuf> {
     Some(path)
 }
 
-struct ApplicationMenuRequest<'a> {
-    menu: &'a NSMenu,
-    target: &'a AnyObject,
-}
-
-/// Rebuilds the "Application" submenu: running apps, installed apps, and a
-/// file chooser for anything else.
-fn fill_application_menu(req: ApplicationMenuRequest<'_>) {
-    let ApplicationMenuRequest { menu, target } = req;
-    let mtm = mtm();
-    menu.removeAllItems();
-    let header = |title: &str| {
-        let item = NSMenuItem::new(mtm);
-        item.setTitle(&ns(title));
-        item.setEnabled(false);
-        menu.addItem(&item);
-    };
-    let add_apps = |paths: &[PathBuf]| {
-        for path in paths {
-            let name = path
-                .file_stem()
-                .map(|stem| stem.to_string_lossy().into_owned())
-                .unwrap_or_default();
-            // SAFETY: `target` implements `addApplication:` with the
-            // standard action signature and owns this menu's lifetime.
-            let item = unsafe {
-                let item = NSMenuItem::initWithTitle_action_keyEquivalent(
-                    NSMenuItem::alloc(mtm),
-                    &ns(&name),
-                    Some(sel!(addApplication:)),
-                    &ns(""),
-                );
-                item.setTarget(Some(target));
-                item.setRepresentedObject(Some(&ns(&path.to_string_lossy())));
-                item
-            };
-            item.setImage(Some(&menu_icon(path)));
-            menu.addItem(&item);
-        }
-    };
-
-    let running = apps::running();
-    if !running.is_empty() {
-        header("Running");
-        add_apps(&running);
-        menu.addItem(&NSMenuItem::separatorItem(mtm));
-    }
-    header("Installed");
-    add_apps(&apps::installed());
-    menu.addItem(&NSMenuItem::separatorItem(mtm));
-    // SAFETY: as above, for `chooseApplication:`.
-    let other = unsafe {
-        let item = NSMenuItem::initWithTitle_action_keyEquivalent(
-            NSMenuItem::alloc(mtm),
-            &ns("Choose Application…"),
-            Some(sel!(chooseApplication:)),
-            &ns(""),
-        );
-        item.setTarget(Some(target));
-        item
-    };
-    menu.addItem(&other);
-}
-
-/// A 16-point copy of a file's icon (the cached original stays untouched).
-fn menu_icon(path: &std::path::Path) -> Retained<objc2_app_kit::NSImage> {
-    let icon = icons::file_icon(path);
-    let small: Retained<objc2_app_kit::NSImage> = objc2_foundation::NSCopying::copy(&*icon);
-    small.setSize(NSSize::new(16.0, 16.0));
-    small
-}
-
 /// What one outline row shows, copied out of the config so no borrow is
 /// held while views are built.
 struct RowData {
@@ -795,7 +697,7 @@ struct RowMenu {
 struct Ui {
     /// Controls reference their target and delegate weakly; this keeps the
     /// controller alive for as long as the window exists.
-    controller: Retained<EditorController>,
+    _controller: Retained<EditorController>,
     tabs: Retained<NSTabView>,
     window: Retained<NSWindow>,
     banner: Banner,
@@ -821,6 +723,7 @@ pub struct Editor {
     /// outline selection is already moving elsewhere).
     form_entry: Cell<Option<EntryId>>,
     status_timer: RefCell<Option<Retained<NSTimer>>>,
+    picker: AppPicker,
 }
 
 impl fmt::Debug for Editor {
@@ -839,6 +742,7 @@ impl Editor {
             items: RefCell::new(HashMap::new()),
             form_entry: Cell::new(None),
             status_timer: RefCell::new(None),
+            picker: AppPicker::new(),
         }
     }
 
@@ -1685,23 +1589,6 @@ impl Editor {
         ui.scroll.setHidden(empty);
     }
 
-    /// Pops up the list of running and installed applications under a
-    /// button; choosing one adds it.
-    fn show_application_menu(&self, anchor: &NSView) {
-        let Some(ui) = self.ui.get() else {
-            return;
-        };
-        let menu = NSMenu::new(mtm());
-        let target: &AnyObject = &ui.controller;
-        fill_application_menu(ApplicationMenuRequest {
-            menu: &menu,
-            target,
-        });
-        // Buttons are flipped: this is just below the bottom-left corner.
-        let below = NSPoint::new(0.0, anchor.bounds().size.height + 4.0);
-        menu.popUpMenuPositioningItem_atLocation_inView(None, below, Some(anchor));
-    }
-
     /// The right-click menu is about to open: select the row under the
     /// pointer, so the menu and the inspector agree on what is being edited.
     fn prepare_row_menu(&self) {
@@ -1749,6 +1636,29 @@ impl Editor {
             app.toggle_pause();
         }
         self.sync_status();
+    }
+
+    /// The searchable list of applications.
+    pub fn picker(&self) -> &AppPicker {
+        &self.picker
+    }
+
+    /// "Add Shortcut → Application…": shows the picker over the window.
+    fn choose_application(&self) {
+        if let Some(ui) = self.ui.get() {
+            self.picker.begin(&ui.window);
+        }
+    }
+
+    /// The picker was dismissed with a choice.
+    pub fn picker_finished(&self, picked: Picked) {
+        let path = match picked {
+            Picked::Application(path) => Some(path),
+            Picked::Browse => choose(Choice::Application),
+        };
+        if let Some(path) = path {
+            self.add(entry_for_path(&path));
+        }
     }
 }
 
@@ -1816,6 +1726,8 @@ impl Editor {
             });
         }
         self.sync_banner();
+        self.choose_application();
+        self.picker.snapshot(dir);
     }
 }
 
@@ -2360,13 +2272,7 @@ fn build_add_button(req: AddMenuRequest<'_>) -> Retained<NSPopUpButton> {
     // A pull-down button shows its first item as its title.
     menu.addItem(&item("Add Shortcut", None));
 
-    let applications = NSMenu::new(mtm);
-    applications.setDelegate(Some(ProtocolObject::from_ref(controller)));
-    // A placeholder keeps the submenu arrow enabled before the first fill.
-    applications.addItem(&item("Loading…", None));
-    let application = item("Application", None);
-    application.setSubmenu(Some(&applications));
-    menu.addItem(&application);
+    menu.addItem(&item("Application…", Some(sel!(chooseApplication:))));
     menu.addItem(&item("File or Folder…", Some(sel!(chooseFile:))));
     for (index, kind) in BlankKind::ALL.iter().enumerate() {
         if *kind == BlankKind::Subpalette {
@@ -2607,7 +2513,7 @@ fn build_ui() -> Ui {
     window.setContentView(Some(&content));
 
     Ui {
-        controller,
+        _controller: controller,
         tabs,
         window,
         banner,
@@ -2740,7 +2646,7 @@ fn build_empty_state(req: EmptyStateRequest<'_>) -> Retained<DropZone> {
     let add = button(ButtonRequest {
         title: "Add an Application…",
         target: req.target,
-        action: sel!(showApplicationMenu:),
+        action: sel!(chooseApplication:),
     });
     add.setControlSize(NSControlSize::Large);
     add.setBezelColor(Some(&NSColor::controlAccentColor()));

@@ -19,8 +19,9 @@ scripts/bundle.sh --native       # build dist/RightMand.app for this Mac
 
 A binary started from a terminal inherits the *terminal's* Accessibility
 permission, which is convenient during development: grant it to your terminal
-once and every rebuild works. `RightMand.app` built with the default ad-hoc
-signature must be re-granted after each rebuild (see `scripts/bundle.sh`).
+once and every rebuild works. `RightMand.app` with an ad-hoc signature must be
+re-granted after each rebuild; run `scripts/make-signing-cert.sh` once and
+`scripts/bundle.sh` signs with a local certificate that keeps the grant.
 
 Use `RIGHTMAND_CONFIG=/some/scratch/config.toml` so experiments do not touch
 your real configuration, and `RIGHTMAND_LOG=debug` for a chattier log.
@@ -66,8 +67,8 @@ for exercising one shortcut (a launch, a window cycle) by hand.
 
 ### Snapshots — the UI, without a screen
 
-Debug builds can render the HUD, the quick-add panel, both editor tabs and
-the editor's warning banners to PNG files and exit (use a config with no
+Debug builds can render the HUD, the quick-add panel, both editor tabs, the
+editor's warning banners and the application picker to PNG files and exit (use a config with no
 entries to see the welcome screen):
 
 ```sh

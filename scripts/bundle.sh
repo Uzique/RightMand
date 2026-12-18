@@ -1,18 +1,22 @@
 #!/bin/sh
 # Builds dist/RightMand.app: a release binary (universal by default), the
-# Info.plist, the icon and an ad-hoc code signature.
+# Info.plist, the icon and a code signature.
 #
 #   scripts/bundle.sh            universal: arm64 + x86_64
 #   scripts/bundle.sh --native   this Mac's architecture only (faster)
 #
 # Environment:
-#   CODESIGN_IDENTITY   signing identity; defaults to "-" (ad-hoc)
+#   CODESIGN_IDENTITY   signing identity. Defaults to the "RightMand Local
+#                       Signing" certificate made by scripts/make-signing-cert.sh
+#                       when your keychain has it, otherwise to "-" (ad-hoc).
 #
 # An ad-hoc signature is tied to the exact binary, so macOS treats every
 # rebuild as a new app: Accessibility has to be granted again after each one.
-# Sign with a stable identity (CODESIGN_IDENTITY="Developer ID Application: …"
-# or a self-signed certificate) to keep the grant across rebuilds.
+# A stable identity (the local certificate, or a Developer ID) keeps the
+# grant across rebuilds.
 set -eu
+
+local_identity="RightMand Local Signing"
 
 root=$(cd "$(dirname "$0")/.." && pwd)
 cd "$root"
@@ -22,7 +26,7 @@ case "${1:-}" in
     "") ;;
     --native) mode=native ;;
     -h | --help)
-        sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'
+        sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//'
         exit 0
         ;;
     *)
@@ -77,7 +81,15 @@ if [ ! -f assets/icon/AppIcon.icns ]; then
 fi
 cp assets/icon/AppIcon.icns "$app/Contents/Resources/AppIcon.icns"
 
-codesign --force --sign "${CODESIGN_IDENTITY:--}" \
+identity="${CODESIGN_IDENTITY:-}"
+if [ -z "$identity" ]; then
+    if security find-certificate -c "$local_identity" >/dev/null 2>&1; then
+        identity="$local_identity"
+    else
+        identity="-"
+    fi
+fi
+codesign --force --sign "$identity" \
     --identifier dev.rightmand.RightMand "$app"
 codesign --verify --strict "$app"
 
@@ -86,5 +98,11 @@ echo
 echo "Built $app (version $version)"
 echo "  architectures: $(lipo -archs "$binary")"
 echo "  binary size:   $((size / 1024)) KiB"
+if [ "$identity" = "-" ]; then
+    echo "  signature:     ad-hoc (Accessibility must be re-granted after each build;"
+    echo "                 run scripts/make-signing-cert.sh once to avoid that)"
+else
+    echo "  signature:     $identity"
+fi
 echo
 echo "Install with:  cp -R $app /Applications/"
