@@ -1,0 +1,44 @@
+[workspace]
+resolver = "2"
+members = ["crates/rightmand-core", "crates/rightmand-app"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.89"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/Uzique/RightMand"
+authors = ["The RightMand Contributors"]
+keywords = ["macos", "launcher", "keyboard", "shortcuts", "productivity"]
+categories = ["os::macos-apis", "gui"]
+
+[workspace.dependencies]
+rightmand-core = { path = "crates/rightmand-core", version = "0.1.0" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+toml = "1"
+log = "0.4"
+
+[workspace.lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+missing_debug_implementations = "warn"
+
+[workspace.lints.clippy]
+undocumented_unsafe_blocks = "warn"
+
+# Release profile tuned for a tiny, fast, crash-safe menu bar agent.
+#
+# `panic = "abort"` is a safety property, not just a size optimisation: if
+# RightMand ever hits a bug, the process dies, the kernel tears the event tap
+# down with it, and the keyboard instantly returns to stock macOS behaviour.
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true
+debug = false
+incremental = false
+
+[profile.dev]
+panic = "abort"

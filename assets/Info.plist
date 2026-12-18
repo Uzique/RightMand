@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleDevelopmentRegion</key>
+    <string>en</string>
+    <key>CFBundleDisplayName</key>
+    <string>RightMand</string>
+    <key>CFBundleExecutable</key>
+    <string>rightmand</string>
+    <key>CFBundleIconFile</key>
+    <string>AppIcon</string>
+    <key>CFBundleIdentifier</key>
+    <string>dev.rightmand.RightMand</string>
+    <key>CFBundleInfoDictionaryVersion</key>
+    <string>6.0</string>
+    <key>CFBundleName</key>
+    <string>RightMand</string>
+    <key>CFBundlePackageType</key>
+    <string>APPL</string>
+    <!-- scripts/bundle.sh replaces __VERSION__ with the workspace version. -->
+    <key>CFBundleShortVersionString</key>
+    <string>__VERSION__</string>
+    <key>CFBundleVersion</key>
+    <string>__VERSION__</string>
+    <key>LSApplicationCategoryType</key>
+    <string>public.app-category.utilities</string>
+    <key>LSMinimumSystemVersion</key>
+    <string>13.0</string>
+    <!-- Menu bar app: no Dock icon, no app switcher entry. -->
+    <key>LSUIElement</key>
+    <true/>
+    <!-- Shown if an AppleScript shortcut asks to control another app. -->
+    <key>NSAppleEventsUsageDescription</key>
+    <string>RightMand runs the AppleScript shortcuts you configure, which may control other apps.</string>
+    <key>NSHighResolutionCapable</key>
+    <true/>
+    <key>NSHumanReadableCopyright</key>
+    <string>© The RightMand Contributors. MIT OR Apache-2.0.</string>
+    <key>NSPrincipalClass</key>
+    <string>NSApplication</string>
+    <!-- The event tap must keep running while no window is open. -->
+    <key>NSSupportsAutomaticTermination</key>
+    <false/>
+    <key>NSSupportsSuddenTermination</key>
+    <false/>
+</dict>
+</plist>

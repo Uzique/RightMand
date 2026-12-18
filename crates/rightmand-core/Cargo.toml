@@ -1,0 +1,19 @@
+[package]
+name = "rightmand-core"
+description = "Pure-Rust core of RightMand: config schema, palette tree and the Right-Command state machine. No macOS FFI."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+keywords.workspace = true
+categories.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+toml.workspace = true
+
+[lints]
+workspace = true

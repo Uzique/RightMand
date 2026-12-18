@@ -1,0 +1,34 @@
+[package]
+name = "rightmand-app"
+description = "RightMand: a native macOS launcher driven exclusively by the Right Command key."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+keywords.workspace = true
+categories.workspace = true
+
+[[bin]]
+name = "rightmand"
+path = "src/main.rs"
+
+[dependencies]
+rightmand-core.workspace = true
+log.workspace = true
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+block2 = "0.6"
+dispatch2 = "0.3"
+objc2-foundation = "0.3"
+objc2-app-kit = "0.3"
+objc2-core-foundation = "0.3"
+objc2-core-graphics = "0.3"
+objc2-quartz-core = "0.3"
+objc2-service-management = "0.3"
+objc2-user-notifications = "0.3"
+
+[lints]
+workspace = true

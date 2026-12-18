@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  RightMand application icon.
+
+  A Command-key glyph on a dark rounded square, with its right-hand half in
+  the accent colour: the Right Command key is the one that matters here.
+  The glyph is a single stroked path (four three-quarter loops joined by the
+  sides of a square), so it scales cleanly from 16 px to 1024 px.
+
+  Regenerate AppIcon.icns with ./make-icns.sh after editing.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="body" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3a3d46"/>
+      <stop offset="1" stop-color="#15161a"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffb347"/>
+      <stop offset="1" stop-color="#ff7a1a"/>
+    </linearGradient>
+    <clipPath id="right-half">
+      <rect x="512" y="0" width="512" height="1024"/>
+    </clipPath>
+    <path id="command" fill="none" stroke-width="58" stroke-linejoin="round"
+          d="M -170 85 L 170 85 A 85 85 0 1 1 85 170 L 85 -170 A 85 85 0 1 1 170 -85
+             L -170 -85 A 85 85 0 1 1 -85 -170 L -85 170 A 85 85 0 1 1 -170 85 Z"/>
+  </defs>
+
+  <!-- macOS icon grid: an 824 px body centred on a 1024 px canvas. -->
+  <rect x="100" y="100" width="824" height="824" rx="186" fill="url(#body)"/>
+  <rect x="102" y="102" width="820" height="820" rx="184" fill="none"
+        stroke="#ffffff" stroke-opacity="0.10" stroke-width="4"/>
+
+  <use href="#command" transform="translate(512 512)" stroke="#f2f3f5"/>
+  <g clip-path="url(#right-half)">
+    <use href="#command" transform="translate(512 512)" stroke="url(#accent)"/>
+  </g>
+</svg>

@@ -1,0 +1,126 @@
+# An annotated RightMand configuration showing every kind of shortcut.
+#
+# The live file is ~/Library/Application Support/RightMand/config.toml.
+# RightMand rewrites it whenever you change something in the editor, so
+# comments do not survive there — keep notes in a copy like this one and
+# use "Import Configuration…" to load it.
+
+version = 1
+
+[settings]
+# What pressing an app's key does when that app is already frontmost:
+# "hide_app", "cycle_windows" or "do_nothing".
+repress = "hide_app"
+# Login shell used for shell-script shortcuts (run as `<shell> -lc …`).
+shell = "/bin/zsh"
+# Optional: Right ⌘ + this key binds the frontmost app to a key you press next.
+quick_assign_key = "="
+
+[settings.hud]
+delay_ms = 150          # 0–1000; a chord faster than this never shows the HUD
+position = "center"     # "center", "top_center" or "bottom_center"
+show_icons = true
+compact = false
+
+# --- Applications -----------------------------------------------------------
+# `bundle_id` finds a running instance; `path` (plus the `bookmark` RightMand
+# adds by itself) finds the bundle on disk, even after it is moved or renamed.
+
+[[palette.entries]]
+key = "f"
+name = "Finder"
+type = "app"
+bundle_id = "com.apple.finder"
+path = "/System/Library/CoreServices/Finder.app"
+
+[[palette.entries]]
+key = "s"
+name = "Safari"
+type = "app"
+bundle_id = "com.apple.Safari"
+path = "/Applications/Safari.app"
+repress = "cycle_windows"   # per-shortcut override of settings.repress
+
+# --- Files, folders, projects -----------------------------------------------
+
+[[palette.entries]]
+key = "d"
+name = "Downloads"
+type = "file"
+path = "~/Downloads"
+
+[[palette.entries]]
+key = "n"
+name = "Notes.txt in TextEdit"
+type = "file"
+path = "~/Documents/Notes.txt"
+
+[palette.entries.open_with]
+bundle_id = "com.apple.TextEdit"
+path = "/System/Applications/TextEdit.app"
+
+# --- Scripts ----------------------------------------------------------------
+
+[[palette.entries]]
+key = "b"
+name = "Build Project"
+icon = "hammer"             # any SF Symbol name, or an emoji
+type = "shell"
+script = """
+cd ~/code/project
+make build
+"""
+mode = "notify_on_failure"  # or "silent"
+working_dir = "~/code/project"
+
+[[palette.entries]]
+key = "p"
+name = "Deploy"
+type = "shell"
+script_file = { path = "~/bin/deploy.sh" }
+
+[[palette.entries]]
+key = "l"
+name = "Lock Screen"
+icon = "🔒"
+type = "applescript"
+script = 'tell application "System Events" to keystroke "q" using {control down, command down}'
+
+# --- URLs -------------------------------------------------------------------
+
+[[palette.entries]]
+key = "g"
+name = "GitHub"
+type = "url"
+url = "https://github.com"
+
+[[palette.entries]]
+key = "x"
+name = "Parked"
+enabled = false             # kept in the file, never triggered
+type = "url"
+url = "https://example.com"
+
+# --- Subpalettes ------------------------------------------------------------
+# Right ⌘ + M opens this palette; a second key picks from it. Subpalettes can
+# nest to any depth.
+
+[[palette.entries]]
+key = "m"
+name = "Messaging"
+icon = "bubble.left.and.bubble.right"
+type = "subpalette"
+
+[[palette.entries.entries]]
+key = "m"
+name = "Messages"
+type = "app"
+bundle_id = "com.apple.MobileSMS"
+path = "/System/Applications/Messages.app"
+
+[[palette.entries.entries]]
+key = "e"
+name = "Mail"
+type = "app"
+bundle_id = "com.apple.mail"
+path = "/System/Applications/Mail.app"

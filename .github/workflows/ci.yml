@@ -1,0 +1,86 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+  # Matches LSMinimumSystemVersion in assets/Info.plist.
+  MACOSX_DEPLOYMENT_TARGET: "13.0"
+
+jobs:
+  check:
+    name: fmt · clippy · test · bundle
+    runs-on: macos-14
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust
+        run: |
+          rustup toolchain install stable --profile minimal --component rustfmt,clippy
+          rustup default stable
+          rustup target add aarch64-apple-darwin x86_64-apple-darwin
+          rustc --version
+
+      - name: Cache Cargo
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            target
+          key: cargo-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
+          restore-keys: cargo-${{ runner.os }}-
+
+      - name: Format
+        run: cargo fmt --all --check
+
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+
+      - name: Test
+        run: cargo test --workspace --locked
+
+      - name: Build universal RightMand.app
+        run: scripts/bundle.sh
+
+      - name: Check the binary size budget (5 MB)
+        run: |
+          size=$(stat -f %z dist/RightMand.app/Contents/MacOS/rightmand)
+          echo "universal binary: $size bytes"
+          test "$size" -lt 5242880
+
+      - name: Package
+        run: ditto -c -k --keepParent dist/RightMand.app dist/RightMand.zip
+
+      - name: Upload RightMand.app
+        uses: actions/upload-artifact@v4
+        with:
+          name: RightMand
+          path: dist/RightMand.zip
+          if-no-files-found: error
+
+  msrv:
+    name: minimum supported Rust (core)
+    runs-on: macos-14
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Rust 1.89
+        run: |
+          rustup toolchain install 1.89 --profile minimal
+          rustup default 1.89
+      - name: Check
+        run: cargo check --workspace --all-targets --locked
